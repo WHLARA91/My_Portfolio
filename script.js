@@ -1,75 +1,138 @@
-// Validación del formulario
-document.getElementById("contactForm").addEventListener("submit", function (e) {
-  const nombre = document.getElementById("nombre").value.trim();
-  const correo = document.getElementById("correo").value.trim();
-  const mensaje = document.getElementById("mensaje").value.trim();
-  const error = document.getElementById("mensaje-error");
-
-  // Validación del correo con expresión regular
-  const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-  if (nombre === "" || correo === "" || mensaje === "") {
-    e.preventDefault();
-    error.textContent = "Por favor completa todos los campos.";
-    error.style.display = "block";
-    return;
+document.addEventListener('DOMContentLoaded', () => {
+  // 1. Inicializar animaciones AOS
+  if (typeof AOS !== 'undefined') {
+    AOS.init({
+      duration: 800,
+      once: true,
+      offset: 80
+    });
   }
 
-  if (!regexCorreo.test(correo)) {
-    e.preventDefault();
-    error.textContent = "Por favor introduce un correo válido.";
-    error.style.display = "block";
-    return;
+  // 2. Ocultar loader suavemente
+  const loader = document.getElementById('loader');
+  if (loader) {
+    setTimeout(() => {
+      loader.classList.add('hidden');
+    }, 450);
   }
 
-  // Si todo está correcto
-  error.style.display = "none";
-});
+  // 3. Año automático en el footer
+  const yearSpan = document.getElementById('currentYear');
+  if (yearSpan) {
+    yearSpan.textContent = new Date().getFullYear();
+  }
 
-document.addEventListener("DOMContentLoaded", () => {
-  const form = document.getElementById("contactForm");
-  const message = document.getElementById("form-message");
+  // 4. Modo Oscuro / Claro persistente
+  const themeToggle = document.getElementById('themeToggle');
+  const htmlEl = document.documentElement;
+  const savedTheme = localStorage.getItem('portfolio-theme') || 'dark';
 
-  form.addEventListener("submit", function (e) {
-    if (!form.checkValidity()) {
-      e.preventDefault();
-      message.style.display = "block";
-      message.style.color = "red";
-      message.textContent = "Por favor completa correctamente todos los campos.";
-    } else {
-      e.preventDefault(); // Evitamos que se recargue la página
-
-      // Mostrar SweetAlert2 de confirmación automática
-      Swal.fire({
-        title: '¡Mensaje enviado!',
-        text: 'Gracias por contactarme. Te responderé pronto.',
-        icon: 'success',
-        showConfirmButton: false,
-        timer: 3000, // 3 segundos
-        timerProgressBar: true
-      });
-
-      form.reset(); // Limpia el formulario
-      message.style.display = "none"; // Oculta cualquier mensaje adicional
+  const applyTheme = (theme) => {
+    htmlEl.setAttribute('data-theme', theme);
+    localStorage.setItem('portfolio-theme', theme);
+    if (themeToggle) {
+      themeToggle.innerHTML = theme === 'dark'
+        ? '<i class="fas fa-sun"></i>'
+        : '<i class="fas fa-moon"></i>';
     }
-  });
-});
+  };
 
-// Efecto al hacer scroll
-window.addEventListener("scroll", () => {
-  if (window.scrollY > 300) {
-    document.body.classList.add("scrolled");
-  } else {
-    document.body.classList.remove("scrolled");
+  applyTheme(savedTheme);
+
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      const current = htmlEl.getAttribute('data-theme');
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    });
+  }
+
+  // 5. Menú móvil hamburguesa
+  const menuToggle = document.getElementById('menuToggle');
+  const navLinks = document.getElementById('navLinks');
+
+  if (menuToggle && navLinks) {
+    menuToggle.addEventListener('click', () => {
+      navLinks.classList.toggle('active');
+    });
+
+    navLinks.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', () => {
+        navLinks.classList.remove('active');
+      });
+    });
+  }
+
+  // 6. Filtro interactivo de proyectos
+  const filterBtns = document.querySelectorAll('.filter-btn');
+  const projectCards = document.querySelectorAll('.project-card');
+
+  filterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      filterBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const filterValue = btn.getAttribute('data-filter');
+
+      projectCards.forEach(card => {
+        const categories = card.getAttribute('data-category') || '';
+        if (filterValue === 'all' || categories.includes(filterValue)) {
+          card.classList.remove('hide');
+        } else {
+          card.classList.add('hide');
+        }
+      });
+    });
+  });
+
+  // 7. Envío de formulario sin recargar la página (FormSubmit AJAX + SweetAlert2)
+  const contactForm = document.getElementById('contactForm');
+  const submitBtn = document.getElementById('submitBtn');
+
+  if (contactForm) {
+    contactForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const originalBtnHTML = submitBtn.innerHTML;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+
+      try {
+        const formData = new FormData(contactForm);
+        const response = await fetch(contactForm.action, {
+          method: 'POST',
+          body: formData,
+          headers: { 'Accept': 'application/json' }
+        });
+
+        if (response.ok) {
+          contactForm.reset();
+          if (typeof Swal !== 'undefined') {
+            Swal.fire({
+              icon: 'success',
+              title: '¡Mensaje enviado!',
+              text: 'Gracias por contactarme. Te responderé lo más pronto posible.',
+              confirmButtonColor: '#38bdf8'
+            });
+          } else {
+            alert('¡Mensaje enviado correctamente!');
+          }
+        } else {
+          throw new Error('Error en el envío');
+        }
+      } catch (error) {
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            icon: 'error',
+            title: 'No se pudo enviar',
+            text: 'Por favor intenta de nuevo o escríbeme directo a wilsonherrera91@gmail.com',
+            confirmButtonColor: '#38bdf8'
+          });
+        } else {
+          alert('Hubo un problema al enviar el mensaje.');
+        }
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHTML;
+      }
+    });
   }
 });
-
-// Loader al cargar
-window.addEventListener("load", function () {
-  const loader = document.getElementById("loader");
-  loader.style.opacity = "0";
-  setTimeout(() => {
-    loader.style.display = "none";
-  }, 500);
-});
-
